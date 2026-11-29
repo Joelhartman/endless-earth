@@ -564,6 +564,7 @@ function meButton(){ const b = $('#me'); b.hidden = !ACC.on; b.textContent = ACC
 function claimBlock(pl){
   const h = pl.h.toLowerCase();
   if (!ACC.on) return '<button class="primary" disabled>Claiming opens soon</button>';
+  if (IS_SAMPLE) return '<button class="primary" disabled>Sample plot: real plots can be claimed</button>';
   if (ACC.me === h) return '<div class="mine">This is your plot.</div><button class="link" data-out="1">Log out</button>';
   if (ACC.claimed.has(h)) return '<div class="taken">Claimed by its owner.</div><button class="secondary" data-login="1">This is me: log in</button>';
   return '<button class="primary" data-claim="1">This is me: claim it</button>';
