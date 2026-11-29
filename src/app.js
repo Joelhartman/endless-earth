@@ -76,7 +76,7 @@ function makeSample(){
   return rows;
 }
 
-const SETL = [], PLAYERS = [], UNMATCHED = [];
+const SETL = [], PLAYERS = [], UNMATCHED = []; let IS_SAMPLE = true;
 function layout(rows){
   const byProv = new Map();
   for (const r of rows) {
@@ -364,7 +364,7 @@ function buildLocal(force){
   const tileTop = (x, y) => { const t = tiles.get(Math.floor(x/ts)*1e6 + Math.floor(y/ts)); return t ? t.top : 0; };
   // roads + plots + buildings
   const pm = (x, y, P, yb, sy) => new THREE.Matrix4().compose(new THREE.Vector3(x-ax, yb, -(y-ay)), new THREE.Quaternion(), new THREE.Vector3(P, sy || P, P));
-  const roadM = [], plotM = [], plotC = [], fenceM = [], houseM = [[], [], [], [], []], houseC = [[], [], [], [], []], cropM = [[], [], [], [], []], cropC = [[], [], [], [], []], siteM = [], flagM = [], flagC = [];
+  const roadM = [], plotM = [], plotC = [], fenceM = [], fenceC = [], houseM = [[], [], [], [], []], houseC = [[], [], [], [], []], cropM = [[], [], [], [], []], cropC = [[], [], [], [], []], siteM = [], flagM = [], flagC = [];
   const TINT = ['#ffffff', '#fff0dc', '#e6f2ff', '#effde6', '#ffecf2', '#fff8d8'].map(s => new THREE.Color(s));
   localPlayers = [];
   for (const s of near) {
@@ -376,7 +376,7 @@ function buildLocal(force){
       const yb = tileTop(pl.x, pl.y); pl.yb = yb; localPlayers.push(pl);
       const gc = new THREE.Color(pl.lvl === 0 ? '#9d7b52' : '#7fae57'); if (pl.prov.b === 'desert' && pl.lvl) gc.set('#cdb27a'); gc.offsetHSL(0, 0, (h2(pl.x*1e5|0, pl.y*1e5|0) - .5)*0.05);
       plotM.push(new THREE.Matrix4().compose(new THREE.Vector3(pl.x-ax, yb + 0.2*mpu, -(pl.y-ay)), new THREE.Quaternion(), new THREE.Vector3(P*0.985, 0.4*mpu, P*0.985))); plotC.push(gc);
-      fenceM.push(pm(pl.x, pl.y, P*0.985, yb + 0.4*mpu));
+      fenceM.push(pm(pl.x, pl.y, P*0.985, yb + 0.4*mpu)); { const h = pl.h.toLowerCase(); fenceC.push(new THREE.Color(ACC.me === h ? '#ffd15c' : ACC.claimed.has(h) ? '#f3e2a6' : '#ffffff')); }
       houseM[pl.lvl].push(pm(pl.x, pl.y, P, yb + 0.4*mpu)); houseC[pl.lvl].push(TINT[hstr(pl.h) % TINT.length]);
       if (pl.lvl) { cropM[pl.lvl].push(pm(pl.x, pl.y, P, yb + 0.4*mpu)); cropC[pl.lvl].push(new THREE.Color(CROPCOL[pl.prov.b] || '#8fbf4a')); }
       if (pl.founder) { flagM.push(pm(pl.x + P*0.05, pl.y - P*0.12, P*1.2, yb + 0.4*mpu)); flagC.push(new THREE.Color(s.col)); }
@@ -384,7 +384,7 @@ function buildLocal(force){
   }
   inst(unitBox, new THREE.MeshLambertMaterial({color: '#8c8576'}), roadM);
   inst(unitBox, lamTile, plotM, plotC);
-  inst(FENCE, lam, fenceM);
+  inst(FENCE, lam, fenceM, fenceC);
   for (let l = 0; l < 5; l++) { inst(HOUSES[l], lam, houseM[l], houseC[l]); if (CROPS[l]) inst(CROPS[l], lam, cropM[l], cropC[l]); }
   inst(SITE, lam, siteM); inst(FLAG, lam, flagM, flagC);
   // vegetation, only when close
@@ -536,14 +536,91 @@ function showSetl(s, fly){
 }
 function showPlayer(pl){
   outline(pl.prov); const mult = 1 + pl.lvl*0.5;
-  openSheet('<div class="kicker">Sample player</div><h2>@' + esc(pl.h) + '</h2>' +
+  openSheet('<div class="kicker">' + (IS_SAMPLE ? 'Sample player' : 'Player') + '</div><h2>@' + esc(pl.h) + '</h2>' +
     '<div class="tags"><span class="tag" style="--t:' + LVLCOL[pl.lvl] + ';color:#1b1b1b">' + LEVELS[pl.lvl] + '</span>' + (pl.founder ? '<span class="tag dark" style="--t:' + pl.s.col + '">Founder</span>' : '') + '<span class="tag ghost">5 acres</span></div>' +
     '<div class="meta"><div><span>Community</span><b>' + (pl.comm ? esc(pl.comm) : 'Homesteader') + '</b></div><div><span>State / province</span><b>' + esc(pl.prov.n) + '</b></div>' +
     '<div><span>Country</span><b>' + esc(cname(pl.c)) + '</b></div><div><span>Joined</span><b>Day ' + pl.day + '</b></div></div>' +
     '<div class="prog">' + LEVELS.map((n, i) => '<span class="' + (i <= pl.lvl ? 'on' : '') + '">' + n + '</span>').join('') + '</div>' +
-    '<h3>Daily output (sample numbers)</h3>' + resBars(pl.prov.r, mult) +
-    '<button class="primary" disabled>This is me: claim it (coming in Stage 3)</button>');
+    '<h3>Daily output (preview)</h3>' + resBars(pl.prov.r, mult) + claimBlock(pl));
+  wireClaim(pl);
 }
+
+// ---------------------------------------------------------------- claiming (handle + 4-digit house code, checked by the server)
+const ACC = {on: false, claimed: new Set(), me: null, token: null};
+try { const s = JSON.parse(localStorage.getItem('ee_session') || 'null'); if (s && s.handle && s.token) { ACC.me = s.handle; ACC.token = s.token; } } catch (e) {}
+function saveSession(){ try { if (ACC.me) localStorage.setItem('ee_session', JSON.stringify({handle: ACC.me, token: ACC.token})); else localStorage.removeItem('ee_session'); } catch (e) {} }
+async function call(route, data){
+  const r = await fetch('/api/' + route, {method: data ? 'POST' : 'GET', headers: Object.assign({'content-type': 'application/json'}, ACC.token ? {authorization: 'Bearer ' + ACC.token} : {}), body: data ? JSON.stringify(data) : undefined});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+  return j;
+}
+async function initAccounts(){
+  try { const j = await call('claimed'); ACC.on = true; ACC.claimed = new Set(j.claimed); } catch (e) { ACC.on = false; }
+  if (ACC.on && ACC.token) { try { const j = await call('me'); ACC.me = j.handle; } catch (e) { ACC.me = null; ACC.token = null; saveSession(); } }
+  meButton(); localKey = ''; dirty = true;
+}
+function meButton(){ const b = $('#me'); b.hidden = !ACC.on; b.textContent = ACC.me ? '🏡 My plot' : 'Log in'; b.classList.toggle('in', !!ACC.me); b.setAttribute('aria-label', ACC.me ? 'My plot' : 'Log in'); }
+function claimBlock(pl){
+  const h = pl.h.toLowerCase();
+  if (!ACC.on) return '<button class="primary" disabled>Claiming opens soon</button>';
+  if (ACC.me === h) return '<div class="mine">This is your plot.</div><button class="link" data-out="1">Log out</button>';
+  if (ACC.claimed.has(h)) return '<div class="taken">Claimed by its owner.</div><button class="secondary" data-login="1">This is me: log in</button>';
+  return '<button class="primary" data-claim="1">This is me: claim it</button>';
+}
+function wireClaim(pl){
+  const c = sheet.querySelector('[data-claim]'), l = sheet.querySelector('[data-login]'), o = sheet.querySelector('[data-out]');
+  if (c) c.onclick = () => claimForm(pl);
+  if (l) l.onclick = () => loginForm(pl.h);
+  if (o) o.onclick = logout;
+}
+const codeInput = (id, label) => '<label class="fl" for="' + id + '">' + label + '</label><input id="' + id + '" class="fi code" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">';
+function claimForm(pl){
+  openSheet('<div class="kicker">Claim your plot</div><h2>@' + esc(pl.h) + '</h2>' +
+    '<p class="muted">5 acres in ' + esc(pl.prov.n) + ', ' + esc(cname(pl.c)) + '. Pick a 4-digit house code. You log in on any phone with your handle and this code. First claim wins, so only claim your own handle.</p>' +
+    '<label class="fl" for="ch">Type your handle to confirm</label><input id="ch" class="fi" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="@' + esc(pl.h) + '">' +
+    codeInput('c1', 'Make a 4-digit house code') + codeInput('c2', 'Type it again') +
+    '<label class="ck"><input id="cok" type="checkbox"> I am @' + esc(pl.h) + ' on Instagram</label>' +
+    '<div id="cerr" class="err" role="alert"></div><button class="primary" id="cgo">Claim my plot</button>');
+  $('#cgo').onclick = async () => {
+    const h = $('#ch').value.trim().replace(/^@+/, '').toLowerCase(), a = $('#c1').value, b = $('#c2').value, err = $('#cerr');
+    if (h !== pl.h.toLowerCase()) return err.textContent = 'That doesn\'t match @' + pl.h + '. Type it exactly.';
+    if (!/^\d{4}$/.test(a)) return err.textContent = 'Your house code is 4 numbers.';
+    if (a !== b) return err.textContent = 'The two codes don\'t match.';
+    if (!$('#cok').checked) return err.textContent = 'Tick the box to confirm this is your account.';
+    $('#cgo').disabled = true; err.textContent = '';
+    try { const j = await call('claim', {handle: h, code: a}); ACC.me = j.handle; ACC.token = j.token; ACC.claimed.add(j.handle); saveSession(); meButton(); localKey = ''; dirty = true; claimedSheet(pl, j.claimed); }
+    catch (e) { err.textContent = e.message; $('#cgo').disabled = false; }
+  };
+}
+function claimedSheet(pl, isNew){
+  openSheet('<div class="kicker">' + (isNew ? 'Plot claimed' : 'Logged in') + '</div><h2>Welcome home, @' + esc(pl.h) + '</h2>' +
+    '<p class="muted">' + (isNew ? 'Your 5 acres in ' + esc(pl.prov.n) + ' are yours. ' : '') + 'On any other phone, tap <b>Log in</b> and use @' + esc(pl.h) + ' and your house code. Never share the code: anyone with it can run your plot.</p>' +
+    '<p class="muted">Building and resources open in the next update.</p><button class="primary" id="go">Show my plot</button>');
+  $('#go').onclick = () => { closeSheet(); flyTo(pl.x, pl.y, pl.s.P*1.7, () => showPlayer(pl)); };
+}
+function loginForm(prefill){
+  openSheet('<div class="kicker">Log in</div><h2>Your plot, any phone</h2>' +
+    '<label class="fl" for="lh">Your Instagram handle</label><input id="lh" class="fi" autocapitalize="off" autocomplete="username" spellcheck="false" placeholder="@yourhandle" value="' + (prefill ? '@' + esc(prefill) : '') + '">' +
+    codeInput('lc', 'House code') + '<div id="lerr" class="err" role="alert"></div><button class="primary" id="lgo">Log in</button>' +
+    '<p class="muted small">No plot yet? Comment your country + state on any @endless.earth post. New plots go on the map every morning.</p>');
+  $('#lgo').onclick = async () => {
+    const h = $('#lh').value.trim().replace(/^@+/, '').toLowerCase(), c = $('#lc').value, err = $('#lerr');
+    if (!h) return err.textContent = 'Type your handle.';
+    if (!/^\d{4}$/.test(c)) return err.textContent = 'Your house code is 4 numbers.';
+    $('#lgo').disabled = true; err.textContent = '';
+    try { const j = await call('login', {handle: h, code: c}); ACC.me = j.handle; ACC.token = j.token; saveSession(); meButton(); localKey = ''; dirty = true;
+      const pl = PLAYERS.find(p => p.h.toLowerCase() === j.handle); if (pl) claimedSheet(pl, false); else closeSheet(); }
+    catch (e) { err.textContent = e.message; $('#lgo').disabled = false; }
+  };
+}
+async function logout(){ try { await call('logout', {}); } catch (e) {} ACC.me = null; ACC.token = null; saveSession(); meButton(); localKey = ''; dirty = true; closeSheet(); toast('Logged out.'); }
+$('#me').onclick = () => {
+  if (!ACC.me) return loginForm('');
+  const pl = PLAYERS.find(p => p.h.toLowerCase() === ACC.me);
+  if (!pl) return toast('Your plot is not on today\'s map. Check back tomorrow morning.');
+  closeSheet(); flyTo(pl.x, pl.y, pl.s.P*1.7, () => showPlayer(pl));
+};
 function toast(html){ const t = $('#toast'); t.innerHTML = html; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => t.hidden = true, 3200); }
 
 // ---------------------------------------------------------------- search
@@ -632,14 +709,14 @@ function loop(now){
 async function start(){
   let rows = null;
   try { const r = await fetch('map.json', {cache: 'no-store'}); if (r.ok) { const j = await r.json(); if (Array.isArray(j) && j.length) rows = j; } } catch (e) {}
-  const sample = !rows; if (sample) rows = makeSample();
+  const sample = !rows; IS_SAMPLE = sample; if (sample) rows = makeSample();
   layout(rows); buildPoints();
   $('#badge').innerHTML = sample ? 'Test world · <b>' + fmt(PLAYERS.length) + '</b> sample' : '<b>' + fmt(PLAYERS.length) + '</b> players';
   if (UNMATCHED.length) console.warn('Rows with no matching state/province:', UNMATCHED);
   addEventListener('resize', resize); resize();
   if (innerWidth < 700) { S.tx = 0; S.ty = 25; S.d = 260; }
-  applyCamera(); requestAnimationFrame(loop);
-  window.__fe = {local, S, PLAYERS, SETL, PROV, flyTo, showPlayer, applyCamera, get dirty(){return dirty}, set dirty(v){dirty=v}};
+  applyCamera(); requestAnimationFrame(loop); initAccounts();
+  window.__fe = {ACC, local, S, PLAYERS, SETL, PROV, flyTo, showPlayer, applyCamera, get dirty(){return dirty}, set dirty(v){dirty=v}};
 }
 start();
 })();

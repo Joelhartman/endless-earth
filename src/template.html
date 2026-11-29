@@ -69,6 +69,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .list em{margin-left:auto;font-style:normal;opacity:.6;font-size:13px}
 .dot{width:12px;height:12px;border-radius:3px;flex:none}
 .primary{display:block;width:100%;margin-top:16px;height:50px;border-radius:13px;border:0;background:var(--acc);color:#1a1a1a;font-weight:700;font-size:15px}
+#me{height:38px;border-radius:12px;padding:0 14px;font-weight:700;font-size:13.5px;white-space:nowrap;background:var(--acc);color:#1a1a1a;border:0}#me.in{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:480px){#zname{display:none}}
+.secondary{display:block;width:100%;margin-top:12px;height:48px;border-radius:13px;border:1px solid var(--acc);background:none;color:var(--acc);font-weight:700;font-size:15px}
+.link{display:block;margin:10px auto 0;border:0;background:none;color:rgba(255,255,255,.7);text-decoration:underline;font-size:14px;min-height:44px}
+.mine,.taken{margin-top:14px;padding:12px;border-radius:12px;font-weight:600;font-size:14px;text-align:center}.mine{background:rgba(255,209,92,.18);color:var(--acc)}.taken{background:rgba(255,255,255,.07)}
+.fl{display:block;font-size:13px;margin:12px 0 6px;opacity:.8}.fi{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font-size:16px;padding:0 14px;outline:none}
+.fi:focus{border-color:var(--acc)}.fi.code{letter-spacing:.5em;font-family:var(--mono);max-width:170px}
+.ck{display:flex;gap:10px;align-items:center;margin:14px 0 0;font-size:14px;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--acc)}
+.err{color:#ff8d7a;font-size:14px;min-height:20px;margin-top:10px}.small{font-size:13px}
 .primary:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.55);font-weight:500;font-size:14px}
 .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
 .meta span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.6}.meta b{font-size:14px;font-weight:600}
@@ -106,6 +115,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button id="pix" class="on" aria-label="Pixel look on/off">▦</button>
 </div>
 <div id="bottom">
+  <button id="me" class="panel me" hidden aria-label="Log in">Log in</button>
   <div id="zname" class="panel">World</div>
   <div id="badge" class="panel">Loading…</div>
   <button id="rand" class="panel" aria-label="Random plot">🎲<span> Random plot</span></button>
@@ -124,7 +134,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   <details><summary>How do I get land?</summary><p>Comment your country plus your state or province on any endless.earth post. You get a 5-acre plot with a bare house frame in that state.</p></details>
   <details><summary>Why can't I find my name?</summary><p>The map updates every other day after each video. Right now it only shows sample players.</p></details>
   <details><summary>Can I pick my exact spot?</summary><p>You choose the state or province. New plots fill in around towns, and players without a community start out on the frontier.</p></details>
-  <details><summary>How do I claim my plot and build?</summary><p>Claiming with a house code arrives in Stage 3. Building and resources come in Stage 4.</p></details>
+  <details><summary>How do I claim my plot?</summary><p>Search your handle, open your plot and tap <b>This is me: claim it</b>. Type your handle, pick a 4-digit house code and you're the owner. First claim wins, so claim yours early.</p></details>
+  <details><summary>How do I log in on another phone?</summary><p>Tap <b>Log in</b> at the top and use your handle and house code. Five wrong codes locks the plot for 15 minutes.</p></details>
+  <details><summary>Someone claimed my plot</summary><p>Message @endless.earth on Instagram from your account. We clear the false claim so you can claim it yourself.</p></details>
+  <details><summary>When can I build?</summary><p>Building and resources come in the next update.</p></details>
   <details><summary>What's the ▦ button?</summary><p>It turns the pixel look on and off. Off is sharper, but it can run slower on older phones.</p></details>
 </div></div>
 <div id="fatal" hidden><p>This map needs 3D graphics (WebGL), and this browser has them turned off. Try Safari or Chrome.</p></div>
