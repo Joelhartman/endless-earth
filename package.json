@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "build": "node src/build.js",
-    "test": "node test/server.test.js"
+    "test": "node test/server.test.js && node test/economy.test.js"
   },
   "dependencies": {
     "pg": "8.13.1"

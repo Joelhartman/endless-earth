@@ -222,6 +222,7 @@ function recolor(){
 
 // player points (world + region zoom)
 let points;
+function recolorPoints(){ if (!points) return; const col = points.geometry.attributes.color, c = new THREE.Color(); PLAYERS.forEach((p, i) => { c.set(LVLCOL[p.lvl]); col.setXYZ(i, c.r, c.g, c.b); }); col.needsUpdate = true; dirty = true; }
 const LVLCOL = ['#ffe6a1', '#ffc94d', '#ff9b45', '#ff6363', '#ffffff'];
 function buildPoints(){
   const pos = new Float32Array(PLAYERS.length*3), col = new Float32Array(PLAYERS.length*3), c = new THREE.Color();
@@ -541,12 +542,36 @@ function showPlayer(pl){
     '<div class="meta"><div><span>Community</span><b>' + (pl.comm ? esc(pl.comm) : 'Homesteader') + '</b></div><div><span>State / province</span><b>' + esc(pl.prov.n) + '</b></div>' +
     '<div><span>Country</span><b>' + esc(cname(pl.c)) + '</b></div><div><span>Joined</span><b>Day ' + pl.day + '</b></div></div>' +
     '<div class="prog">' + LEVELS.map((n, i) => '<span class="' + (i <= pl.lvl ? 'on' : '') + '">' + n + '</span>').join('') + '</div>' +
-    '<h3>Daily output (preview)</h3>' + resBars(pl.prov.r, mult) + claimBlock(pl));
+    (ACC.me === pl.h.toLowerCase() ? '<div id="land" class="land"><p class="muted">Loading your land…</p></div>' : '<h3>Daily output (preview)</h3>' + resBars(pl.prov.r, mult)) + claimBlock(pl));
   wireClaim(pl);
+  if (ACC.me === pl.h.toLowerCase()) loadLand(pl);
+}
+
+// ---------------------------------------------------------------- your land: collect, upkeep, build (the server decides every number)
+const RESK = {food: 0, wood: 1, stone: 2, water: 3, oil: 4, metal: 5};
+const costLine = (cost, have) => Object.entries(cost).map(([k, v]) => '<span class="cost ' + (have && have[k] >= v ? 'ok' : 'no') + '">' + RES[RESK[k]].i + ' ' + v + ' ' + RES[RESK[k]].n.toLowerCase() + '</span>').join('');
+async function loadLand(pl){ try { const j = await call('plot'); renderLand(pl, j.state); } catch (e) { const el = $('#land'); if (el) el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; } }
+function renderLand(pl, st){
+  const el = $('#land'); if (!el) return;
+  const cond = st.condition, condTxt = cond >= 90 ? 'Well kept' : cond >= 60 ? 'Worn' : 'Run down';
+  el.innerHTML = '<h3>Your land</h3>' +
+    '<div class="cond"><span>Condition</span><i><b style="width:' + cond + '%;background:' + (cond >= 90 ? '#7fd36b' : cond >= 60 ? '#ffd15c' : '#ff8d7a') + '"></b></i><em>' + condTxt + ' · ' + cond + '%</em></div>' +
+    '<div class="inv">' + RES.map(r => '<div><span class="ri">' + r.i + '</span><b>' + fmt(st.res[r.k] || 0) + '</b><em>+' + st.rate[r.k] + '/day</em></div>').join('') + '</div>' +
+    (st.canCollect ? '<button class="primary" id="collect">Collect ' + (st.days > 1 ? st.days + ' days of harvest' : "today's harvest") + '</button>' : '<button class="primary" disabled>Collected today. Next harvest tomorrow.</button>') +
+    (st.missed ? '<p class="err">You were away ' + (st.missed + 2) + ' days. Land holds 2 days of harvest, so some was lost and your plot wore down.</p>' : '') +
+    (Object.keys(st.upkeep).length ? '<p class="muted small">Upkeep, paid when you collect: ' + costLine(st.upkeep) + '. Keep it paid or your plot wears down and makes less.</p>' : '<p class="muted small">A frame has no upkeep yet. Bigger houses need food and water each day.</p>') +
+    (st.next ? '<h3>Build next: ' + esc(st.next.to) + '</h3><div class="costs">' + costLine(st.next.cost, st.res) + '</div>' +
+      '<button class="secondary" id="build"' + (st.next.afford ? '' : ' disabled') + '>' + (st.next.afford ? 'Build ' + esc(st.next.to) : 'Keep collecting to build') + '</button>'
+      : '<h3>Estate</h3><p class="muted">Top level. Communities and shared projects come next.</p>');
+  const c = $('#collect'), b = $('#build');
+  if (c) c.onclick = async () => { c.disabled = true; try { const j = await call('collect', {}); const got = Object.entries(j.collected).filter(([, v]) => v).map(([k, v]) => '+' + v + ' ' + k).join(', ');
+    toast('Harvest in: ' + esc(got) + (j.paidUpkeep ? '' : '. Not enough to pay upkeep, so your plot wore down.')); renderLand(pl, j.state); } catch (e) { toast(esc(e.message)); loadLand(pl); } };
+  if (b) b.onclick = async () => { b.disabled = true; try { const j = await call('upgrade', {}); pl.lvl = j.state.level; ACC.levels[pl.h.toLowerCase()] = pl.lvl; recolorPoints(); localKey = ''; dirty = true;
+    toast('You built a ' + esc(j.upgraded) + '!'); showPlayer(pl); } catch (e) { toast(esc(e.message)); loadLand(pl); } };
 }
 
 // ---------------------------------------------------------------- claiming (handle + 4-digit house code, checked by the server)
-const ACC = {on: false, claimed: new Set(), me: null, token: null};
+const ACC = {on: false, claimed: new Set(), levels: {}, me: null, token: null};
 try { const s = JSON.parse(localStorage.getItem('ee_session') || 'null'); if (s && s.handle && s.token) { ACC.me = s.handle; ACC.token = s.token; } } catch (e) {}
 function saveSession(){ try { if (ACC.me) localStorage.setItem('ee_session', JSON.stringify({handle: ACC.me, token: ACC.token})); else localStorage.removeItem('ee_session'); } catch (e) {} }
 async function call(route, data){
@@ -556,7 +581,8 @@ async function call(route, data){
   return j;
 }
 async function initAccounts(){
-  try { const j = await call('claimed'); ACC.on = true; ACC.claimed = new Set(j.claimed); } catch (e) { ACC.on = false; }
+  try { const j = await call('claimed'); ACC.on = true; ACC.claimed = new Set(j.claimed); ACC.levels = j.levels || {};
+    for (const pl of PLAYERS) { const l = ACC.levels[pl.h.toLowerCase()]; if (l != null) pl.lvl = l; } recolorPoints(); } catch (e) { ACC.on = false; }
   if (ACC.on && ACC.token) { try { const j = await call('me'); ACC.me = j.handle; } catch (e) { ACC.me = null; ACC.token = null; saveSession(); } }
   meButton(); localKey = ''; dirty = true;
 }
@@ -597,7 +623,7 @@ function claimForm(pl){
 function claimedSheet(pl, isNew){
   openSheet('<div class="kicker">' + (isNew ? 'Plot claimed' : 'Logged in') + '</div><h2>Welcome home, @' + esc(pl.h) + '</h2>' +
     '<p class="muted">' + (isNew ? 'Your 5 acres in ' + esc(pl.prov.n) + ' are yours. ' : '') + 'On any other phone, tap <b>Log in</b> and use @' + esc(pl.h) + ' and your house code. Never share the code: anyone with it can run your plot.</p>' +
-    '<p class="muted">Building and resources open in the next update.</p><button class="primary" id="go">Show my plot</button>');
+    '<p class="muted">Open your plot each day to collect your harvest and build your house up.</p><button class="primary" id="go">Show my plot</button>');
   $('#go').onclick = () => { closeSheet(); flyTo(pl.x, pl.y, pl.s.P*1.7, () => showPlayer(pl)); };
 }
 function loginForm(prefill){
