@@ -1,0 +1,13 @@
+{
+  "name": "endless-earth",
+  "private": true,
+  "version": "1.0.0",
+  "description": "endless.earth map",
+  "scripts": {
+    "start": "serve . -l tcp://0.0.0.0:${PORT:-3000} --no-clipboard"
+  },
+  "dependencies": {
+    "serve": "14.2.4"
+  },
+  "engines": { "node": ">=18" }
+}

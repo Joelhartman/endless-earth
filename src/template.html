@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#173553">
+<title>endless.earth · map</title>
+<style>
+:root{--ink:#f6f1e4;--panel:rgba(14,26,38,.86);--line:rgba(255,255,255,.12);--acc:#ffd15c;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#173553;color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+#c{position:fixed;inset:0;display:block;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.panel{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 10px 0;display:flex;gap:8px;align-items:center;z-index:5;pointer-events:none}
+#top>*{pointer-events:auto}
+.logo{font:800 15px var(--mono);letter-spacing:-.02em;padding:0 12px;height:46px;display:flex;align-items:center;white-space:nowrap}
+.logo i{color:var(--acc);font-style:normal}
+#sbox{flex:1;position:relative;min-width:0}
+#q{width:100%;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px;padding:0 14px 0 40px;outline:none;-webkit-appearance:none}
+#q:focus{border-color:var(--acc)}
+#sbox:before{content:"⌕";position:absolute;left:14px;top:11px;font-size:20px;opacity:.6;pointer-events:none}
+#results{position:absolute;left:0;right:0;top:52px;padding:6px;max-height:60vh;overflow:auto}
+#results button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:10px 12px;min-height:48px}
+#results button:active,#results button:hover{background:rgba(255,255,255,.08)}
+#results em{font-style:normal;opacity:.6;font-size:13px}
+#results .none{padding:12px;opacity:.7;font-size:14px}
+.ib{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;font:700 18px Georgia,serif;border:1px solid var(--line);background:var(--panel)}
+#chips{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 64px);display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;z-index:4;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+#chips button{flex:none;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--panel);font-size:14px;white-space:nowrap}
+#chips button.on{background:var(--acc);color:#1a1a1a;border-color:var(--acc);font-weight:600}
+#legend{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 108px);z-index:4;display:flex;gap:6px;align-items:center;font-size:12px;opacity:.9}
+#legend:empty{display:none}
+#legend .ramp{width:70px;height:8px;border-radius:4px;background:linear-gradient(90deg,#26303c,var(--c))}
+#side{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 64px);display:flex;flex-direction:column;gap:8px;z-index:4}
+#side button{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:22px;display:grid;place-items:center}
+#side #pix.on{color:var(--acc)}
+#north span{display:block;font:700 13px var(--mono)}
+#bottom{position:fixed;left:10px;right:70px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px;align-items:center;z-index:4;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#badge{white-space:nowrap;font-size:12.5px;padding:9px 12px;border-radius:12px}
+#badge b{color:var(--acc)}
+#zname{font:600 12px var(--mono);padding:9px 12px;border-radius:12px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+@media(max-width:480px){#rand span{display:none}}#rand{height:38px;border-radius:12px;padding:0 12px;font-size:13px;white-space:nowrap}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-family:var(--mono);text-shadow:0 1px 0 #000,0 0 4px rgba(0,0,0,.9);will-change:transform}
+.lab.ctry{font-size:12px;font-weight:800;letter-spacing:.12em;color:#fff6db}
+.lab.prov{font-size:10.5px;color:rgba(255,255,255,.82)}
+.lab.comm{font-size:11px;font-weight:700;padding:2px 7px;border-radius:7px;background:rgba(12,20,28,.78);border-left:4px solid var(--c);text-shadow:none}
+.lab.plr{font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.9);color:#1d2630;text-shadow:none;font-weight:600}
+#sheet{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:62vh;overflow:auto;z-index:8;padding:18px 16px 16px;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media(min-width:760px){#sheet{left:12px;right:auto;width:380px;bottom:12px}}
+#sheet .x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.08);font-size:16px}
+#sheet h2{margin:2px 48px 8px 0;font:800 22px/1.15 var(--mono);letter-spacing:-.02em;word-break:break-word}
+#sheet h3{margin:16px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;opacity:.65}
+.kicker{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--acc)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;padding:4px 9px;border-radius:8px;background:var(--t);color:#fff;font-weight:600;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.tag.dark{color:#141414;text-shadow:none}.tag.ghost{background:rgba(255,255,255,.1);text-shadow:none;font-weight:500}
+.muted{opacity:.75;font-size:14px;margin:12px 0}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.rb{display:flex;align-items:center;gap:6px;font-size:13px}
+.rb .ri{width:18px;text-align:center}.rb .rn{width:42px}.rb b{margin-left:auto;font:600 12px var(--mono);color:var(--acc)}
+.pips{display:flex;gap:3px}.pips i{width:9px;height:9px;border-radius:2px;background:rgba(255,255,255,.14)}
+.list{display:flex;flex-direction:column;gap:4px}
+.list button{display:flex;align-items:center;gap:10px;text-align:left;border:0;border-radius:10px;padding:10px;background:rgba(255,255,255,.06);min-height:46px}
+.list em{margin-left:auto;font-style:normal;opacity:.6;font-size:13px}
+.dot{width:12px;height:12px;border-radius:3px;flex:none}
+.primary{display:block;width:100%;margin-top:16px;height:50px;border-radius:13px;border:0;background:var(--acc);color:#1a1a1a;font-weight:700;font-size:15px}
+.primary:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.55);font-weight:500;font-size:14px}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
+.meta span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.6}.meta b{font-size:14px;font-weight:600}
+.prog{display:flex;gap:4px;margin-top:12px}.prog span{flex:1;text-align:center;font-size:10.5px;padding:6px 0;border-radius:6px;background:rgba(255,255,255,.07);opacity:.6}
+.prog span.on{background:rgba(255,209,92,.22);opacity:1;color:var(--acc);font-weight:700}
+.lvls{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}.lvls div{text-align:center;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 2px}
+.lvls b{display:block;font:700 17px var(--mono)}.lvls span{font-size:10.5px;opacity:.65}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 118px);z-index:9;padding:10px 14px;font-size:14px;max-width:min(92vw,420px);text-align:center}
+#help{position:fixed;inset:0;background:rgba(5,10,16,.6);z-index:20;display:grid;place-items:center;padding:14px}
+#help[hidden],#sheet[hidden],#toast[hidden],#results[hidden],#fatal[hidden]{display:none}
+#help .panel{width:min(520px,100%);max-height:86vh;overflow:auto;padding:20px 18px;position:relative}
+#help h2{margin:0 44px 6px 0;font:800 21px var(--mono)}
+#help h3{margin:18px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}
+#help p,#help li{font-size:14.5px;opacity:.9}#help ul{padding-left:18px;margin:6px 0}
+#help details{border-top:1px solid var(--line);padding:10px 0}#help summary{font-weight:600;cursor:pointer}
+#help .x{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.08)}
+#fatal{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;z-index:30;background:#173553}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="top">
+  <div class="logo panel">endless<i>.</i>earth</div>
+  <div id="sbox"><input id="q" type="search" placeholder="Find your plot or a place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><div id="results" class="panel" hidden></div></div>
+  <button id="info" class="ib" aria-label="Help">i</button>
+</div>
+<div id="chips"></div>
+<div id="legend"></div>
+<div id="side">
+  <button id="zin" aria-label="Zoom in">+</button>
+  <button id="zout" aria-label="Zoom out">−</button>
+  <button id="north" aria-label="Face north"><span>N</span></button>
+  <button id="home" aria-label="Whole world">◎</button>
+  <button id="pix" class="on" aria-label="Pixel look on/off">▦</button>
+</div>
+<div id="bottom">
+  <div id="zname" class="panel">World</div>
+  <div id="badge" class="panel">Loading…</div>
+  <button id="rand" class="panel" aria-label="Random plot">🎲<span> Random plot</span></button>
+</div>
+<div id="sheet" class="panel" hidden></div>
+<div id="toast" class="panel" hidden></div>
+<div id="help" hidden><div class="panel">
+  <button class="x" aria-label="Close">✕</button>
+  <h2>How this map works</h2>
+  <p>This is the <b>test world</b>. Every lit-up country is open, each split into its states or provinces. The players on it are <b>samples</b>, there to show how the map fills up. Real players replace them once the daily update is connected.</p>
+  <h3>Moving around</h3>
+  <ul><li><b>One finger</b> slides the map.</li><li><b>Pinch</b> to zoom, and <b>twist</b> with two fingers to turn.</li><li><b>Double-tap</b> zooms in on that spot.</li><li><b>Tap</b> a state, a town or a plot to see it.</li><li>On a computer: drag, scroll to zoom, and right-drag to turn.</li></ul>
+  <h3>What you're seeing</h3>
+  <ul><li><b>Land colours</b> show the type of land: rainforest, desert, plains, mountains and so on.</li><li>The <b>chips at the top</b> switch to one resource. Brighter means richer land, and different places are rich in different things.</li><li><b>Dots</b> are players. Zoom all the way in and each dot becomes a 5-acre plot with its house.</li><li>Houses go <b>Frame → Cabin → House → Homestead → Estate</b>.</li><li>A <b>flag</b> marks a community founder. The square in the middle of a community is where shared projects get built.</li></ul>
+  <h3>Common questions</h3>
+  <details><summary>How do I get land?</summary><p>Comment your country plus your state or province on any endless.earth post. You get a 5-acre plot with a bare house frame in that state.</p></details>
+  <details><summary>Why can't I find my name?</summary><p>The map updates every other day after each video. Right now it only shows sample players.</p></details>
+  <details><summary>Can I pick my exact spot?</summary><p>You choose the state or province. New plots fill in around towns, and players without a community start out on the frontier.</p></details>
+  <details><summary>How do I claim my plot and build?</summary><p>Claiming with a house code arrives in Stage 3. Building and resources come in Stage 4.</p></details>
+  <details><summary>What's the ▦ button?</summary><p>It turns the pixel look on and off. Off is sharper, but it can run slower on older phones.</p></details>
+</div></div>
+<div id="fatal" hidden><p>This map needs 3D graphics (WebGL), and this browser has them turned off. Try Safari or Chrome.</p></div>
+<script>/*THREE*/</script>
+<script>/*DATA*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
