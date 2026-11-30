@@ -321,7 +321,8 @@ let localKey = '', localTiles = null, localTs = 1, localPlayers = [], localSetl 
 
 function inst(geom, mat, mats, cols){
   const m = new THREE.InstancedMesh(geom, mat, Math.max(1, mats.length)); m.count = mats.length;
-  const white = new THREE.Color(1, 1, 1); for (let i = 0; i < mats.length; i++) { m.setMatrixAt(i, mats[i]); if (mat.vertexColors || cols) m.setColorAt(i, cols ? cols[i] : white); }
+  const white = new THREE.Color(1, 1, 1); if (mat.vertexColors || cols) m.setColorAt(0, white); // every mesh on a shared material must carry instance colours, even an empty one
+  for (let i = 0; i < mats.length; i++) { m.setMatrixAt(i, mats[i]); if (mat.vertexColors || cols) m.setColorAt(i, cols ? cols[i] : white); }
   m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.frustumCulled = false; local.add(m); return m;
 }
 function buildLocal(force){
@@ -743,7 +744,7 @@ async function start(){
   addEventListener('resize', resize); resize();
   if (innerWidth < 700) { S.tx = 0; S.ty = 25; S.d = 260; }
   applyCamera(); requestAnimationFrame(loop); initAccounts();
-  window.__fe = {ACC, local, S, PLAYERS, SETL, PROV, flyTo, showPlayer, applyCamera, get dirty(){return dirty}, set dirty(v){dirty=v}};
+  window.__fe = {rebuild(){ localKey = ''; recolorPoints(); dirty = true; }, ACC, local, S, PLAYERS, SETL, PROV, flyTo, showPlayer, applyCamera, get dirty(){return dirty}, set dirty(v){dirty=v}};
 }
 start();
 })();
